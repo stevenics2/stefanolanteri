@@ -592,3 +592,10 @@
 ## Assenza su un solo turno di un doppio (es. ferie sul 1 del 1+4)
 - Nel menu del giorno → Assenza, se il giorno ha più turni compare «Per quali turni?»: **Tutto il giorno** o **Solo il turno X**. Con «Solo il turno 1» il giorno diventa «FERIE (1) · 4» e lavori il 4 (`Modifica.assenzaTurno` = turni coperti, `codici` = quelli che lavori).
 - Dove si vede: calendario (casella blu con bordo ambra, «F+4»), dettaglio del giorno (blocco blu con striscia ambra «FERIE SUL TURNO 1», orario solo del turno lavorato), benvenuto («… (ferie sul turno 1)»). Sonno, riposi di 12 ore e carico usano solo il turno che lavori. Nel Recap conta come un'assenza e nell'andamento del mese vale −15 come le altre (se vuoi un valore diverso per le assenze parziali, si cambia).
+
+## Notifiche: meno e con un senso (primo giro)
+- **Rientro dopo il turno** (`RIENTRO_DOPO_TURNO_MIN` = 60 in `sonno.ts`): per un'ora dopo la fine di un turno niente notifiche e niente momenti proposti (strada, doccia, calma). Vale per le finestre libere e per il silenzio delle notifiche. Esempio: il turno 2 finisce alle 13:00, i primi momenti liberi cominciano alle 14:00 (prima alle 13:00–13:15).
+- **Un solo avviso per task**, all'inizio del suo momento giusto di base (non più tre al giorno, e non più quello che «scorre» con l'ora: prima, a ogni apertura dell'app, ripartiva un avviso «tra un quarto d'ora»). Se il momento è già cominciato, per oggi non c'è altro avviso.
+- **Avvisi vicini = uno solo** (`raggruppa`, finestra di 30 minuti): «3 cose da fare — Pulizia stufa · Barba & Capelli +1». Valgono per i promemoria delle task; timer, sonno, appuntamenti, spie del bucato, conflitti turni e «più tardi» restano separati.
+- Effetto collaterale atteso: spostandosi le finestre libere, alcune task con piano automatico potrebbero ricevere una volta «Il piano è cambiato» da confermare.
+- Ancora da fare (idee): tetto giornaliero di notifiche con priorità, spie del bucato meno insistenti, cambi di piano e sincronizzazione della sera dentro il benvenuto invece che come notifiche, e il passaggio a slot precisi tipo «Lettura 14:30–14:50».

@@ -195,8 +195,10 @@ export function consiglioSonno(adesso: Date): ConsiglioSonno | null {
 
 // --- Silenzio per le notifiche: durante i turni (mezz'ora prima compresa) e durante il sonno ---
 // `m` = minuti assoluti "locali" (come nel resto del calendario).
+// Dopo un turno non sei subito a casa: strada, doccia, un po' di calma. Per un'ora (RIENTRO_DOPO_TURNO_MIN) niente notifiche e niente task proposte.
+export const RIENTRO_DOPO_TURNO_MIN = 60;
 const silenzioMin = (m: number) =>
-  blocchiEffettivi().some((b) => m >= b.inizio - 30 && m < b.fine) || // in turno, o in procinto di andarci
+  blocchiEffettivi().some((b) => m >= b.inizio - 30 && m < b.fine + RIENTRO_DOPO_TURNO_MIN) || // in turno, o in procinto di andarci, o appena uscito
   elencoSonni().some((x) => m >= x.aLetto && m < x.sveglia);
 
 // `ms` = istante reale (ms dal 1970): si converte l'ora locale del telefono.

@@ -1,9 +1,8 @@
-import { èPianificata } from "./pianoAuto";
 import { dataPiù, GIORNI_LUNGHI, giornoSettimana } from "./date";
 import { violazioniDa } from "./calendario";
 import { giorniTra } from "./eventi";
 import { èIgnorata, èPrevista } from "./regole";
-import { momentoAttuale } from "./momento";
+import { momentoGiusto } from "./momento";
 import { èADormire, èInSilenzio, hhmm, istanteDaMinutiAssoluti, situazioneAdesso, sonniPrevisti } from "./sonno";
 import { iconaTask } from "../app/components/AreaIcona";
 import { titoloTask } from "./stanze";
@@ -21,6 +20,7 @@ export type Notifica = {
   urgente?: boolean;
   emoji?: string; // l'emoji davanti alla prima riga
   senzaDati?: boolean; // il server la manda solo se oggi dall'iPhone non è arrivato niente
+  gruppo?: boolean; // un promemoria di task: se ce ne sono più di uno vicini, partono come un avviso solo
 };
 
 // Come arriva sul telefono: il titolo è un carattere invisibile (così non si legge «Notifica» o il nome dell'app due volte) e il testo ha
@@ -50,6 +50,28 @@ const RIGA_GRASSETTO_MAX = 34;
 // Schema: «→ cosa» (in grassetto) sulla prima riga; sulla seconda il dettaglio e, in fondo, l'emoji.
 export const comeArriva = (n: Notifica): Notifica => ({ ...n, titolo: "\u2800", testo: `→ ${inGrassetto(corta(n.titolo, RIGA_GRASSETTO_MAX))}\n${corta(n.testo, n.emoji ? RIGA_MAX - 3 : RIGA_MAX)}${n.emoji ? ` ${n.emoji}` : ""}`, emoji: undefined });
 
+// Più promemoria di task che cadono a pochi minuti l'uno dall'altro diventano un avviso solo: «3 cose da fare: Pulizia stufa · Barba · Lavatrice».
+const FINESTRA_GRUPPO_MS = 30 * 60_000;
+export function raggruppa(lista: Notifica[]): Notifica[] {
+  const daUnire = lista.filter((n) => n.gruppo).sort((a, b) => a.quando - b.quando);
+  const altre = lista.filter((n) => !n.gruppo);
+  const gruppi: Notifica[][] = [];
+  for (const n of daUnire) {
+    const g = gruppi[gruppi.length - 1];
+    if (g && n.quando - g[0].quando <= FINESTRA_GRUPPO_MS) g.push(n);
+    else gruppi.push([n]);
+  }
+  const unite = gruppi.map((g): Notifica => {
+    if (g.length === 1) return g[0];
+    // i titoli che stanno in una riga; gli altri diventano «+N»
+    const nomi: string[] = [];
+    for (const n of g) if ([...nomi, n.titolo].join(" · ").length <= RIGA_MAX - 6) nomi.push(n.titolo);
+    const resto = g.length - nomi.length;
+    return { id: `gruppo-${g[0].quando}`, quando: g[0].quando, emoji: "🗂️", titolo: `${g.length} cose da fare`, testo: nomi.length ? `${nomi.join(" · ")}${resto > 0 ? ` +${resto}` : ""}` : "Apri per vederle", url: "/oggi/", tag: "gruppo" };
+  });
+  return [...altre, ...unite];
+}
+
 const RIPETIZIONI_SEGUITO = 24; // un promemoria ogni 30 minuti per 12 ore, al massimo
 const GIORNI_AVANTI = 2; // oggi + i prossimi 2 giorni
 const MAX_NOTIFICHE = 150;
@@ -66,18 +88,12 @@ function istante(data: string, hhmm: string): number {
 // più lungo della giornata (tra turni e sonno): uno poco dopo l'inizio, uno a metà, uno prima della fine. Se non c'è nessun
 // momento libero, niente promemoria.
 function orariPerGiorno(task: Task, giorno: string, ctx: { oggi: string; adessoMin: number; eventi: Stato["eventi"] }, scelto?: { da: number; a: number }): string[] {
-  // Oggi il momento giusto si aggiorna all'ora che è (se quello di prima è passato se ne cerca un altro)
-  const f = momentoAttuale(task, giorno, { oggi: ctx.oggi, adessoMin: giorno === ctx.oggi ? ctx.adessoMin : 0, eventi: ctx.eventi, scelto }).finestra;
-  if (!task.adattaATurni) {
-    if (!f) return [...task.promemoria].sort();
-    return [hhmm(f.da)]; // abitudini legate al turno (meditazione, lettura): un promemoria all'inizio del momento giusto
-  }
+  // Un solo avviso, all'inizio del momento giusto (quello di base: non scorre con l'ora, altrimenti a ogni apertura dell'app
+  // ripartirebbe un nuovo avviso «tra un quarto d'ora»). Se quel momento è già iniziato, per oggi non c'è più niente da avvisare.
+  const f = momentoGiusto(task, giorno, scelto);
+  if (!task.adattaATurni && !f) return [...task.promemoria].sort();
   if (!f) return [];
-  if (èPianificata(task) && f.a - f.da < 60) return [hhmm(f.da)]; // un momento corto (es. la lavatrice): un solo avviso, all'inizio
-  const candidati = [f.da + 15, f.da + 15 + 180, f.a - 45].filter((m) => m >= f.da && m <= f.a - 15).sort((a, b) => a - b);
-  const scelti: number[] = [];
-  for (const m of candidati) if (!scelti.length || m - scelti[scelti.length - 1] >= 90) scelti.push(m);
-  return scelti.map((m) => hhmm(m));
+  return [hhmm(f.da)];
 }
 
 // Il piano delle notifiche dei prossimi giorni, calcolato dallo stato dell'app:
@@ -161,19 +177,14 @@ export function pianoNotifiche(stato: Stato, ora: number, oggi: string, haSincro
 
       const adessoMin = minutiNelGiorno(ora, oggi);
       const orari = orariPerGiorno(task, giorno, { oggi, adessoMin, eventi: stato.eventi }, stato.momenti.find((m) => m.taskId === task.id && m.data === giorno));
-      orari.forEach((hhmm, n) => {
+      orari.forEach((hhmm) => {
         const quando = istante(giorno, hhmm);
         if (quando <= ora) return;
         if (rinvio && quando < rinvio.alle) return; // "più tardi": niente avvisi prima dell'ora scelta
         if (task.id === "lettura" ? èADormire(quando) : èInSilenzio(quando)) return; // in turno o a dormire (la lettura a lavoro si può)
-        const ultima = n === orari.length - 1 && orari.length > 1;
         const minuti = task.durataMin ? `${task.durataMin} minuti` : "";
-        const testo = ultima
-          ? "Ultima chiamata per oggi."
-          : n === 0
-            ? `${minuti ? `${minuti}, ` : ""}ti va di farlo adesso?`
-            : "Ancora da fare oggi.";
-        out.push({ id: `${task.id}-${giorno}-${hhmm}`, quando, emoji, titolo, testo, url: "/oggi/", tag: task.id });
+        const testo = `${minuti ? `${minuti}, ` : ""}ti va di farlo adesso?`;
+        out.push({ id: `${task.id}-${giorno}-${hhmm}`, quando, emoji, titolo, testo, url: "/oggi/", tag: task.id, gruppo: true });
       });
 
       // "Più tardi": un avviso all'ora scelta (esplicito, quindi non si silenzia)
@@ -213,7 +224,7 @@ export function pianoNotifiche(stato: Stato, ora: number, oggi: string, haSincro
   out.push(...notificheEventi(stato, ora, oggi));
   out.push(...notificheTurniDaSistemare(ora, oggi));
 
-  return out.sort((a, b) => a.quando - b.quando).slice(0, MAX_NOTIFICHE).map(comeArriva);
+  return raggruppa(out).sort((a, b) => a.quando - b.quando).slice(0, MAX_NOTIFICHE).map(comeArriva);
 }
 
 // «È ora di andare a letto»: una notifica all'orario consigliato per dormire. Ultimo orario utile: 23:59 (se il consiglio è dopo la mezzanotte,
