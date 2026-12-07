@@ -599,3 +599,6 @@
 - **Avvisi vicini = uno solo** (`raggruppa`, finestra di 30 minuti): «3 cose da fare — Pulizia stufa · Barba & Capelli +1». Valgono per i promemoria delle task; timer, sonno, appuntamenti, spie del bucato, conflitti turni e «più tardi» restano separati.
 - Effetto collaterale atteso: spostandosi le finestre libere, alcune task con piano automatico potrebbero ricevere una volta «Il piano è cambiato» da confermare.
 - Ancora da fare (idee): tetto giornaliero di notifiche con priorità, spie del bucato meno insistenti, cambi di piano e sincronizzazione della sera dentro il benvenuto invece che come notifiche, e il passaggio a slot precisi tipo «Lettura 14:30–14:50».
+
+## Next.js 16.4.3 → 16.5.1 (sicurezza e build)
+- Con 16.4.3 la build si fermava a volte con «SecurityFatalError: Your version of Next.js is affected by a known security vulnerability» (npm segnala 7 avvisi moderati per Next 16.0.0–16.4.4, fix in 16.5.1), cioè un deploy su Cloudflare, che parte sempre da zero, poteva fallire. Aggiornati `next` e `eslint-config-next` a 16.5.1 (versione esatta). Controllato: `tsc`, `eslint`, build due volte da pulito (nessun avviso) e tutte le pagine si aprono senza errori. Gli avvisi riguardavano funzioni che Keepway non usa (cache lato server, ottimizzazione immagini, runtime edge): era soprattutto un problema di build, non un rischio per l'app.
