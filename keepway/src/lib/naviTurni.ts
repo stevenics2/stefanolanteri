@@ -140,3 +140,47 @@ export function previsioneStraordinari(navi: Nave[], oggi: string, adesso: numbe
   }
   return out;
 }
+
+// --- Scambi di turno (più difficili da prevedere) ---
+// Es. «un 3+4 oggi al posto del 3 di domani» (anticipo) o «oggi libero e domani 3+4 al posto del 3 di oggi» (posticipo):
+// succede quando in un giorno c'è molto lavoro e nell'altro poco. Si propongono solo se i riposi e i doppi restano in regola.
+export type ScambioTurno = { tipo: "anticipo" | "posticipo"; data: string; altraData: string; extra: string; perso: string; punteggio: number; motivi: string[] };
+
+function unico(g: ReturnType<typeof giornoEffettivo>): string | null {
+  return g && !g.modifica && g.codici.length === 1 ? g.codici[0] : null; // giorni normali con un solo turno
+}
+
+export function scambiPossibili(navi: Nave[], oggi: string, adesso: number, giorni = 14): ScambioTurno[] {
+  const out: ScambioTurno[] = [];
+  for (let i = 0; i < giorni; i++) {
+    const d1 = dataPiù(oggi, i), d2 = dataPiù(oggi, i + 1);
+    const g1 = giornoEffettivo(d1), g2 = giornoEffettivo(d2);
+    const a = unico(g1), b = unico(g2);
+    if (!a || !b) continue;
+    const pressione = (data: string, codici: string[]) => { const iv = codici.map((c) => intervalloTurno(data, c)!); return punteggioExtra(navi, Math.min(...iv.map((x) => x.da)), Math.max(...iv.map((x) => x.a)), motivoFesta(data)); };
+    // una direzione: `piu` prende il turno extra, `meno` lo perde
+    const prova = (tipo: "anticipo" | "posticipo", piu: string, codPiu: string, meno: string, codMeno: string) => {
+      for (const e of extraConsentiti([codPiu])) {
+        const ivE = intervalloTurno(piu, e)!;
+        if (ivE.a <= adesso) continue;
+        const ps = pressione(piu, [e]), pm = pressione(meno, [codMeno]);
+        if (ps.punteggio < 35 || pm.punteggio > 25) continue;
+        const mods: Modifica[] = [
+          { id: "p1", data: piu, tipo: "cambio_azienda", codici: [codPiu, e].sort(), ex: codPiu, mostraEx: false, creato: 0 },
+          { id: "p2", data: meno, tipo: "cambio_azienda", codici: [], ex: codMeno, mostraEx: false, creato: 0 },
+        ];
+        const tocca = (v: { primo: { data: string }; secondo: { data: string } }) => [dataPiù(piu, -1), piu, meno, dataPiù(meno, 1)].some((d) => d === v.primo.data || d === v.secondo.data);
+        const prima = violazioni().filter(tocca).length;
+        if (conModificaProvvisoria(mods, () => violazioni().filter(tocca).length) > prima) continue;
+        const punteggio = Math.round(Math.min(70, ps.punteggio * 0.6 + (25 - pm.punteggio) * 0.4));
+        out.push({ tipo, data: piu, altraData: meno, extra: e, perso: codMeno, punteggio, motivi: [...ps.motivi.slice(0, 2), pm.punteggio === 0 ? `il turno ${codMeno} di ${meno.slice(8)}/${meno.slice(5, 7)} è senza navi` : `il turno ${codMeno} di ${meno.slice(8)}/${meno.slice(5, 7)} è leggero`] });
+      }
+    };
+    prova("anticipo", d1, a, d2, b); // oggi più lavoro, domani libero
+    prova("posticipo", d2, b, d1, a); // domani più lavoro, oggi libero
+  }
+  // per ogni coppia di giorni, la proposta più forte
+  const migliori = new Map<string, ScambioTurno>();
+  for (const x of out) { const k = [x.data, x.altraData].sort().join("|"); if (!migliori.has(k) || migliori.get(k)!.punteggio < x.punteggio) migliori.set(k, x); }
+  return [...migliori.values()].sort((x, y) => x.data.localeCompare(y.data)).slice(0, 5);
+}

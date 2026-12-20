@@ -109,11 +109,11 @@ export function intervalloTurno(data: string, codice: string): { da: number; a: 
   return { da: new Date(anno, mese - 1, giorno, 0, t.da).getTime(), a: new Date(anno, mese - 1, giorno, 0, t.a).getTime() };
 }
 
-// Prova una modifica «come se» ci fosse (es. uno straordinario) per controllare riposi e doppi, poi torna tutto com'era.
-export function conModificaProvvisoria<T>(mod: Modifica, f: () => T): T {
+// Prova una o più modifiche «come se» ci fossero (es. uno straordinario) per controllare riposi e doppi, poi torna tutto com'era.
+export function conModificaProvvisoria<T>(mod: Modifica | Modifica[], f: () => T): T {
   const prima = modifiche;
   modifiche = new Map(prima);
-  modifiche.set(mod.data, mod);
+  for (const m of Array.isArray(mod) ? mod : [mod]) modifiche.set(m.data, m);
   versione++;
   try {
     return f();

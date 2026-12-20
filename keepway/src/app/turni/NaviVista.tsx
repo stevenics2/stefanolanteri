@@ -1,9 +1,10 @@
 "use client";
 
-import { Anchor, CalendarClock, RefreshCw, Ship, TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
-import { GIORNI_BREVI, giornoSettimana } from "@/lib/date";
-import { previsioneStraordinari, turniConNavi, type Livello, type RuoloNave } from "@/lib/naviTurni";
+import { Anchor, CalendarClock, RefreshCw, Repeat, Ship, TriangleAlert } from "lucide-react";
+import { useMemo, useState } from "react";
+import { GIORNI_BREVI, dataPiù, giornoSettimana } from "@/lib/date";
+import { previsioneStraordinari, scambiPossibili, turniConNavi, type Livello, type RuoloNave } from "@/lib/naviTurni";
+import NaviGrafico from "./NaviGrafico";
 import { intervalloTurno, versioneCalendario } from "@/lib/calendario";
 import { useStore } from "@/lib/store";
 import { useNavi } from "@/lib/useNavi";
@@ -19,11 +20,17 @@ const turnoOrario = (data: string, c: string) => { const iv = intervalloTurno(da
 export default function NaviVista() {
   const { oggi, adesso, stato } = useStore();
   const { elenco, caricamento, errore, aggiorna } = useNavi();
+  const [giornoScelto, setGiornoScelto] = useState<string | null>(null);
+  const [giro, setGiro] = useState(0);
   const navi = elenco?.navi ?? [];
   // si ricalcola quando cambiano le navi, il giorno o i turni (modifiche comprese)
   const chiaveCal = versioneCalendario() + stato.modifiche.length;
   const turni = useMemo(() => (navi.length && oggi ? turniConNavi(navi, oggi, 10) : []), [navi, oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   const giorni = useMemo(() => (navi.length && oggi && adesso > 0 ? previsioneStraordinari(navi, oggi, adesso, 14).filter((p) => p.livello !== "bassa") : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tutteLeGiornate = useMemo(() => (navi.length && oggi && adesso > 0 ? previsioneStraordinari(navi, oggi, adesso, 14) : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scambi = useMemo(() => (navi.length && oggi && adesso > 0 ? scambiPossibili(navi, oggi, adesso, 14) : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const turni14 = useMemo(() => (navi.length && oggi ? turniConNavi(navi, oggi, 14) : []), [navi, oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const giorniStriscia = Array.from({ length: 14 }, (_, i) => (oggi ? dataPiù(oggi, i) : ""));
   const futuri = navi.filter((n) => n.partenza > adesso).sort((a, b) => a.arrivo - b.arrivo);
 
   return (
@@ -38,6 +45,32 @@ export default function NaviVista() {
 
       {elenco && (
         <>
+          <section className="space-y-2.5">
+            <div className="flex gap-1">
+              {giorniStriscia.map((d) => {
+                const p = tutteLeGiornate.find((x) => x.data === d);
+                const lav = turni14.some((t) => t.data === d);
+                const livello = p && p.livello !== "bassa" ? p.livello : null;
+                const dt = new Date(`${d}T12:00:00`);
+                const scelto = giornoScelto === d;
+                return (
+                  <button key={d} onClick={() => { setGiornoScelto(d); setGiro((g) => g + 1); }} aria-label={`Vai al ${giornoBreve(d)}`} className={`flex min-w-0 flex-1 flex-col items-center rounded-lg py-1 ${scelto ? "ring-2 ring-foreground/70" : ""}`} style={{ background: livello === "alta" ? "rgba(239,68,68,0.28)" : livello === "media" ? "rgba(245,158,11,0.25)" : "rgba(255,255,255,0.06)" }}>
+                    <span className="text-[8px] font-semibold uppercase text-muted">{GIORNI_BREVI[dt.getDay()].slice(0, 1)}</span>
+                    <span className="text-[11px] font-extrabold tabular-nums">{dt.getDate()}</span>
+                    <span className="mt-0.5 h-1 w-1 rounded-full" style={{ background: lav ? "#3b82f6" : "transparent" }} />
+                  </button>
+                );
+              })}
+            </div>
+            <NaviGrafico navi={navi} turni={turni14} giorni={tutteLeGiornate.filter((g) => g.livello !== "bassa")} oggi={oggi} adesso={adesso} scorriA={giornoScelto} ripartiDa={giro} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted">
+              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#2563eb" }} />i tuoi turni</span>
+              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm border border-dashed border-red-400 bg-red-500/20" />extra probabile</span>
+              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm border border-dashed border-amber-400 bg-amber-500/20" />extra possibile</span>
+              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#3b82f6" }} />MSC <span className="ml-1.5 mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#ec4899" }} />CMA <span className="ml-1.5 mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#10b981" }} />Evergreen</span>
+            </div>
+          </section>
+
           <section className="space-y-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><TriangleAlert size={15} /> Possibili straordinari</h2>
             {giorni.length === 0 && <p className="rounded-2xl bg-card p-4 text-sm text-muted">Nei prossimi 14 giorni non vedo giorni particolarmente a rischio.</p>}
@@ -67,6 +100,19 @@ export default function NaviVista() {
             <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave; considera solo turni extra senza conflitti di riposo. Il sito non dice quanti container ci sono: non è una certezza.</p>
           </section>
 
+          {scambi.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Repeat size={15} /> Scambi di turno possibili</h2>
+              {scambi.map((x) => (
+                <div key={x.data + x.altraData} className="rounded-2xl bg-card p-3.5">
+                  <div className="font-bold">{giornoBreve(x.data)} <span className="font-semibold text-muted">+turno {x.extra}</span> <span className="text-muted">al posto del turno {x.perso} di {giornoBreve(x.altraData)}</span></div>
+                  <p className="mt-1.5 text-[13px] leading-snug text-muted">{x.motivi.join(" · ")}</p>
+                </div>
+              ))}
+              <p className="text-[11px] leading-snug text-muted">Più difficili da prevedere: succedono quando un giorno ha molto lavoro e il vicino poco.</p>
+            </section>
+          )}
+
           <section className="space-y-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Anchor size={15} /> Cosa trovi nei tuoi turni</h2>
             {turni.length === 0 && <p className="rounded-2xl bg-card p-4 text-sm text-muted">Nei prossimi giorni non hai turni.</p>}
@@ -94,9 +140,9 @@ export default function NaviVista() {
             ))}
           </section>
 
-          <section className="space-y-2">
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Ship size={15} /> Tutte le navi</h2>
-            <div className="overflow-hidden rounded-2xl bg-card">
+          <details className="group space-y-2">
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Ship size={15} /> Tutte le navi <span className="text-xs font-normal normal-case">({futuri.length})</span></summary>
+            <div className="mt-2 overflow-hidden rounded-2xl bg-card">
               {futuri.map((n, i) => (
                 <div key={n.nome + n.arrivo} className={`px-3.5 py-2.5 ${i ? "border-t border-ov/10" : ""}`}>
                   <div className="flex items-baseline justify-between gap-2">
@@ -107,7 +153,7 @@ export default function NaviVista() {
                 </div>
               ))}
             </div>
-          </section>
+          </details>
         </>
       )}
     </div>
