@@ -11,6 +11,7 @@ import TurniDaSistemare from "../components/TurniDaSistemare";
 import { Banda } from "./banda";
 import CalendarioMese from "./CalendarioMese";
 import MenuTurno from "./MenuTurno";
+import NaviVista from "./NaviVista";
 import RecapVista from "./RecapVista";
 
 type Filtro = "tutti" | "lavoro" | "riposi";
@@ -18,7 +19,7 @@ type Filtro = "tutti" | "lavoro" | "riposi";
 export default function TurniLista() {
   const { pronto, stato, oggi } = useStore();
   const [filtro, setFiltro] = useState<Filtro>("tutti");
-  const [vista, setVista] = useState<"lista" | "mese" | "recap">("lista");
+  const [vista, setVista] = useState<"lista" | "mese" | "recap" | "navi">("lista");
   const [aperto, setAperto] = useState<string | null>(null);
   const rigaOggi = useRef<HTMLLIElement | null>(null);
 
@@ -60,7 +61,7 @@ export default function TurniLista() {
           )}
         </div>
         <div className="mt-3">
-          <Segmentato voci={[{ id: "lista", etichetta: "Roster" }, { id: "mese", etichetta: "Calendario" }, { id: "recap", etichetta: "Recap" }]} valore={vista} onCambia={setVista} aria="Vista dei turni" />
+          <Segmentato voci={[{ id: "lista", etichetta: "Roster" }, { id: "mese", etichetta: "Calendario" }, { id: "recap", etichetta: "Recap" }, { id: "navi", etichetta: "Navi" }]} valore={vista} onCambia={setVista} aria="Vista dei turni" />
         </div>
         {vista === "lista" && (
           <div className="mt-3 flex gap-2 text-sm">
@@ -80,6 +81,8 @@ export default function TurniLista() {
           <CalendarioMese />
         ) : vista === "recap" ? (
           <RecapVista />
+        ) : vista === "navi" ? (
+          <NaviVista />
         ) : (
           <>
             <ul>

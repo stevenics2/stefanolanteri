@@ -5,10 +5,12 @@
 //  - Ogni minuto `scheduled` prende le notifiche scadute e le spedisce.
 //  - Il database (D1) è il binding `DB`. Se manca, le API rispondono 503 e il resto del sito funziona lo stesso.
 import { generateVapid, sendWebPushDetailed, b64u } from './webpush.js';
-import { analizzaCampioni } from './sonno.js';
+import { analizzaCampioni, leggiData } from './sonno.js';
 
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)',
+  // una copia al giorno delle navi del terminal: serve a confrontarle, col tempo, con gli straordinari veri
+  'CREATE TABLE IF NOT EXISTS navi_storico (giorno TEXT PRIMARY KEY, dati TEXT NOT NULL, ts INTEGER NOT NULL)',
   // un'iscrizione per telefono (device_id lo genera l'app, a caso)
   'CREATE TABLE IF NOT EXISTS subs (device_id TEXT PRIMARY KEY, endpoint TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, creato INTEGER NOT NULL, fallimenti INTEGER NOT NULL DEFAULT 0)',
   // le notifiche programmate: quando = istante di invio (ms dal 1970)
@@ -296,12 +298,63 @@ async function aggiornaTerminal(env, { forza = false, manuale = false } = {}) {
 }
 
 // Ogni minuto: prende le notifiche scadute (le "reclama" cancellandole, così due esecuzioni non le mandano due volte) e le spedisce.
+// --- Le navi del terminal (arrivi e partenze): lo stesso indirizzo dei semafori, campo `arrivals.rows` ---
+// Cambiano poco: si rileggono al massimo una volta all'ora quando qualcuno apre la scheda «Navi» (o a mano, non più di una volta ogni 5 minuti)
+// e una volta al giorno di notte, per tenere l'archivio. Gli orari del sito sono ora italiana.
+const NAVI_FRESCO_MS = 60 * 60_000;
+const NAVI_MANUALE_MS = 5 * 60_000;
+
+async function scaricaNavi() {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), 8000);
+  try {
+    const r = await fetch(`${TMT_URL}?dt=${Date.now()}`, { signal: ac.signal, headers: { 'User-Agent': 'Keepway/1.0 (uso personale, poche letture al giorno)', Accept: 'application/json' }, cf: { cacheTtl: 0 } });
+    if (!r.ok) return null;
+    const righe = (await r.json())?.arrivals?.rows;
+    if (!Array.isArray(righe)) return null;
+    const data = (v) => (v && !/^-+$/.test(String(v).trim()) ? leggiData(v) : null);
+    return righe
+      .map((x) => ({
+        nome: String(x.Vessel ?? '').trim(),
+        viaggio: x.Viaggio && !/^-+$/.test(String(x.Viaggio).trim()) ? String(x.Viaggio).trim() : null,
+        agente: String(x.Agent ?? '').trim(),
+        arrivo: data(x.ETB),
+        partenza: data(x.ETD),
+        ricezione: data(x['Begin Rcv']),
+        consegna: data(x['Begin Dlv']),
+      }))
+      .filter((n) => n.nome && n.arrivo !== null && n.partenza !== null && n.partenza > n.arrivo);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function aggiornaNavi(env, { manuale = false, forza = false } = {}) {
+  const riga = await env.DB.prepare("SELECT value FROM meta WHERE key = 'navi'").first();
+  const prec = riga ? JSON.parse(riga.value) : null;
+  const ora = Date.now();
+  if (prec && !forza && ora - prec.controllato < (manuale ? NAVI_MANUALE_MS : NAVI_FRESCO_MS)) return prec;
+  let navi = null;
+  try {
+    navi = await scaricaNavi();
+  } catch (e) {
+    console.log('navi non raggiungibili', String(e));
+  }
+  if (!navi) return prec ? { ...prec, fallito: ora } : null; // il sito non risponde: si tiene l'ultimo elenco e si segnala
+  const stato = { controllato: ora, navi, fallito: null };
+  await env.DB.prepare("INSERT INTO meta (key, value) VALUES ('navi', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(stato)).run();
+  const giorno = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date(ora));
+  await env.DB.prepare('INSERT OR REPLACE INTO navi_storico (giorno, dati, ts) VALUES (?, ?, ?)').bind(giorno, JSON.stringify(navi), ora).run();
+  return stato;
+}
+
 async function tick(env) {
   await schema(env);
   const ora = Date.now();
   await env.DB.prepare('DELETE FROM piano WHERE quando < ?').bind(ora - TROPPO_TARDI_MS).run(); // troppo vecchie: via
   if (new Date(ora).getUTCMinutes() % 10 === 0) await aggiornaTerminal(env, { forza: true }).catch((e) => console.log('terminal', String(e))); // i semafori del terminal, ogni 10 minuti (e solo vicino ai turni)
   await env.DB.prepare('DELETE FROM terminal_finestre WHERE a < ?').bind(ora - 86_400_000).run();
+  if (new Date(ora).getUTCHours() === 21 && new Date(ora).getUTCMinutes() === 0) await aggiornaNavi(env, { forza: true }).catch((e) => console.log('navi', String(e))); // l'archivio: una lettura al giorno
   const { results: dovute } = await env.DB.prepare(
     `DELETE FROM piano WHERE rowid IN (SELECT rowid FROM piano WHERE quando <= ? ORDER BY quando LIMIT 40) RETURNING *`,
   ).bind(ora).all();
@@ -466,6 +519,10 @@ const gestore = {
       if (p === '/api/push/unsubscribe' && m === 'POST') return await disiscrivi(env, request);
       if (p === '/api/push/test' && m === 'POST') return await prova(env, request);
       if (p === '/api/piano' && m === 'PUT') return await salvaPiano(env, request);
+      if (p === '/api/navi' && m === 'GET') {
+        const n = await aggiornaNavi(env, { manuale: url.searchParams.get('aggiorna') === '1' });
+        return json(n ? { navi: n.navi, controllato: n.controllato, fallito: n.fallito ?? null } : { vuoto: true });
+      }
       if (p === '/api/terminal' && m === 'GET') {
         const s = await aggiornaTerminal(env, { manuale: url.searchParams.get('aggiorna') === '1' }); // «aggiorna»: l'utente ha toccato i semafori
         return json(s ? { empty: s.empty, full: s.full, controllato: s.controllato, cambio: s.cambio, fallito: s.fallito ?? null } : { vuoto: true });

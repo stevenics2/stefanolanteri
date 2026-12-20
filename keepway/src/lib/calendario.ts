@@ -101,6 +101,28 @@ export function giornoEffettivo(data: string): GiornoEffettivo | undefined {
   return { data, codiceBase: r.t, baseCodici, codici, riposo, etichetta, orario: riposo ? "" : orarioDi(codici), unita: r.u, modifica: m, straordinario };
 }
 
+// Il turno `codice` di `data` come intervallo di istanti reali (ms): serve per confrontarlo con le navi.
+export function intervalloTurno(data: string, codice: string): { da: number; a: number } | null {
+  const t = TURNI[codice];
+  if (!t) return null;
+  const [anno, mese, giorno] = data.split("-").map(Number);
+  return { da: new Date(anno, mese - 1, giorno, 0, t.da).getTime(), a: new Date(anno, mese - 1, giorno, 0, t.a).getTime() };
+}
+
+// Prova una modifica «come se» ci fosse (es. uno straordinario) per controllare riposi e doppi, poi torna tutto com'era.
+export function conModificaProvvisoria<T>(mod: Modifica, f: () => T): T {
+  const prima = modifiche;
+  modifiche = new Map(prima);
+  modifiche.set(mod.data, mod);
+  versione++;
+  try {
+    return f();
+  } finally {
+    modifiche = prima;
+    versione++;
+  }
+}
+
 export const etichettaCodici = (codici: string[]) => (codici.length ? unisci(codici) : "R");
 export const etichettaBase = (data: string) => {
   const r = perData.get(data);

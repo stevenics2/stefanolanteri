@@ -1,0 +1,115 @@
+"use client";
+
+import { Anchor, CalendarClock, RefreshCw, Ship, TriangleAlert } from "lucide-react";
+import { useMemo } from "react";
+import { GIORNI_BREVI, giornoSettimana } from "@/lib/date";
+import { previsioneStraordinari, turniConNavi, type Livello, type RuoloNave } from "@/lib/naviTurni";
+import { intervalloTurno, versioneCalendario } from "@/lib/calendario";
+import { useStore } from "@/lib/store";
+import { useNavi } from "@/lib/useNavi";
+
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const giornoBreve = (data: string) => `${GIORNI_BREVI[giornoSettimana(data)]} ${data.slice(8)}/${data.slice(5, 7)}`;
+const giornoOra = (ms: number) => { const d = new Date(ms); return `${GIORNI_BREVI[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${hhmm(ms)}`; };
+const COLORE: Record<Livello, string> = { alta: "bg-red-500/20 text-red-300", media: "bg-amber-500/20 text-amber-300", bassa: "bg-sky-500/20 text-sky-300" };
+const ETICHETTA_RUOLO: Record<RuoloNave, string> = { arriva: "arriva", parte: "parte", "in banchina": "in banchina" };
+const turnoOrario = (data: string, c: string) => { const iv = intervalloTurno(data, c); return iv ? `${hhmm(iv.da)}–${hhmm(iv.a)}` : ""; };
+
+// La scheda «Navi»: arrivi e partenze del terminal, cosa trovi nei tuoi turni e quando potrebbero chiederti uno straordinario.
+export default function NaviVista() {
+  const { oggi, adesso, stato } = useStore();
+  const { elenco, caricamento, errore, aggiorna } = useNavi();
+  const navi = elenco?.navi ?? [];
+  // si ricalcola quando cambiano le navi, il giorno o i turni (modifiche comprese)
+  const chiaveCal = versioneCalendario() + stato.modifiche.length;
+  const turni = useMemo(() => (navi.length && oggi ? turniConNavi(navi, oggi, 10) : []), [navi, oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const giorni = useMemo(() => (navi.length && oggi && adesso > 0 ? previsioneStraordinari(navi, oggi, adesso, 14).filter((p) => p.livello !== "bassa") : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const futuri = navi.filter((n) => n.partenza > adesso).sort((a, b) => a.arrivo - b.arrivo);
+
+  return (
+    <div className="space-y-5 px-4 pb-4 pt-4">
+      <div className="flex items-center justify-between">
+        <div className="text-xs text-muted">{elenco ? `Aggiornato alle ${hhmm(elenco.controllato)}${elenco.fallito ? " · il sito non risponde, dato vecchio" : ""}` : caricamento ? "Controllo il terminal…" : "Navi non disponibili"}</div>
+        <button data-suono="via" onClick={aggiorna} disabled={caricamento} className="inline-flex items-center gap-1.5 rounded-full bg-ov/10 px-3 py-1.5 text-xs font-semibold disabled:opacity-50">
+          <RefreshCw size={13} className={caricamento ? "animate-spin" : ""} /> Aggiorna
+        </button>
+      </div>
+      {errore && !elenco && <p className="text-sm text-amber-300">Non riesco a leggere le navi adesso. Riprova tra poco.</p>}
+
+      {elenco && (
+        <>
+          <section className="space-y-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><TriangleAlert size={15} /> Possibili straordinari</h2>
+            {giorni.length === 0 && <p className="rounded-2xl bg-card p-4 text-sm text-muted">Nei prossimi 14 giorni non vedo giorni particolarmente a rischio.</p>}
+            {giorni.map((g) => (
+              <div key={g.data} className="rounded-2xl bg-card p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold">{giornoBreve(g.data)}{g.festa ? <span className="ml-2 text-xs font-semibold text-muted">{g.festa}</span> : null}</div>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${COLORE[g.livello]}`}>{g.livello}</span>
+                </div>
+                <div className="mt-0.5 text-xs text-muted">Tu: {g.tuoiTurni.length ? `turno ${g.tuoiTurni.join("+")}` : "riposo"}</div>
+                {g.opzioni.length > 0 ? (
+                  <>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {g.opzioni.map((o) => (
+                        <span key={o.extra.join("+")} className="rounded-lg bg-ov/10 px-2 py-1 text-xs font-semibold">
+                          +{o.extra.length > 1 ? `turni ${o.extra.join("+")}` : `turno ${o.extra[0]}`} <span className="font-normal text-muted">{turnoOrario(g.data, o.extra[0]).slice(0, 5)}–{turnoOrario(g.data, o.extra[o.extra.length - 1]).slice(6)}</span>
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[13px] leading-snug text-muted">{g.opzioni[0].motivi.join(" · ")}</p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-[13px] leading-snug text-muted"><CalendarClock size={12} className="mr-1 inline" />Vigilia: {g.vigilia}</p>
+                )}
+              </div>
+            ))}
+            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e la vigilia di un arrivo; considera solo turni extra senza conflitti di riposo. Il sito non dice quanti container ci sono: non è una certezza.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Anchor size={15} /> Cosa trovi nei tuoi turni</h2>
+            {turni.length === 0 && <p className="rounded-2xl bg-card p-4 text-sm text-muted">Nei prossimi giorni non hai turni.</p>}
+            {turni.map((t) => (
+              <div key={`${t.data}-${t.codice}`} className="rounded-2xl bg-card p-3.5">
+                <div className="flex items-baseline justify-between">
+                  <div className="font-bold">{giornoBreve(t.data)} <span className="font-semibold text-muted">· turno {t.codice}</span></div>
+                  <div className="text-xs tabular-nums text-muted">{hhmm(t.da)}–{hhmm(t.a)}</div>
+                </div>
+                {t.navi.length === 0 ? (
+                  <p className="mt-1 text-sm text-muted">Nessuna nave in banchina.</p>
+                ) : (
+                  <ul className="mt-1.5 space-y-1">
+                    {t.navi.map((x) => (
+                      <li key={x.nave.nome + x.nave.arrivo} className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="min-w-0 truncate font-semibold">{x.nave.nome}</span>
+                        <span className={`shrink-0 text-xs ${x.ruolo === "in banchina" ? "text-muted" : "font-semibold text-sky-300"}`}>
+                          {ETICHETTA_RUOLO[x.ruolo]}{x.ruolo === "arriva" ? ` ${hhmm(x.nave.arrivo)}` : x.ruolo === "parte" ? ` ${hhmm(x.nave.partenza)}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Ship size={15} /> Tutte le navi</h2>
+            <div className="overflow-hidden rounded-2xl bg-card">
+              {futuri.map((n, i) => (
+                <div key={n.nome + n.arrivo} className={`px-3.5 py-2.5 ${i ? "border-t border-ov/10" : ""}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate font-semibold">{n.nome}</span>
+                    <span className="shrink-0 text-xs text-muted">{Math.round((n.partenza - n.arrivo) / 3_600_000)} h</span>
+                  </div>
+                  <div className="text-xs tabular-nums text-muted">{giornoOra(n.arrivo)} → {giornoOra(n.partenza)} · {n.agente}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
