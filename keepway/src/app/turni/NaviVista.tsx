@@ -60,11 +60,11 @@ export default function NaviVista() {
                     <p className="mt-2 text-[13px] leading-snug text-muted">{g.opzioni[0].motivi.join(" · ")}</p>
                   </>
                 ) : (
-                  <p className="mt-2 text-[13px] leading-snug text-muted"><CalendarClock size={12} className="mr-1 inline" />Vigilia: {g.vigilia}</p>
+                  <p className="mt-2 text-[13px] leading-snug text-muted"><CalendarClock size={12} className="mr-1 inline" />Giorno prima di un arrivo: {g.vigilia}</p>
                 )}
               </div>
             ))}
-            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e la vigilia di un arrivo; considera solo turni extra senza conflitti di riposo. Il sito non dice quanti container ci sono: non è una certezza.</p>
+            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell'arrivo di una nave; considera solo turni extra senza conflitti di riposo. Il sito non dice quanti container ci sono: non è una certezza.</p>
           </section>
 
           <section className="space-y-2">

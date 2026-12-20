@@ -4,7 +4,7 @@
 //  - più una nave resta in banchina, più movimenti ci sono;
 //  - se nei giorni in cui puoi fare straordinario (un turno in più senza conflitti di riposo) c'è una nave, è probabile che te lo chiedano;
 //  - la domenica (e i festivi) i turni sono spesso scoperti: se c'è una nave, chiedono molto spesso;
-//  - se lavori un giorno senza navi e il giorno dopo ne arriva una, è un giorno da tenere d'occhio.
+//  - se lavori un giorno senza navi e il giorno dopo ne arriva una (il «giorno prima di un arrivo»), è un giorno da tenere d'occhio.
 // Il sito non dice quanti container ci sono né quante gru servono: è una stima, non una certezza.
 import { conModificaProvvisoria, extraConsentiti, giornoEffettivo, intervalloTurno, violazioni } from "./calendario";
 import { dataPiù, oggiLocale } from "./date";
@@ -126,7 +126,7 @@ export function previsioneStraordinari(navi: Nave[], oggi: string, adesso: numbe
     }
     opzioni.sort((x, y) => y.punteggio - x.punteggio || x.extra.length - y.extra.length);
 
-    // la vigilia: lavori, nei tuoi turni non c'è nessuna nave, e il giorno dopo ne arriva una
+    // il giorno prima di un arrivo: lavori, nei tuoi turni non c'è nessuna nave, e il giorno dopo ne arriva una
     let vigilia: string | null = null;
     if (!riposo && opzioni.length === 0) {
       const mieNavi = g.codici.some((c) => { const iv = intervalloTurno(data, c)!; return naviNelloIntervallo(navi, iv.da, iv.a).length > 0; });
