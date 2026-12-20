@@ -68,11 +68,15 @@ export function turniConNavi(navi: Nave[], oggi: string, giorni = 14): TurnoConN
   return out;
 }
 
+// Dal punteggio (0–100) a una percentuale: curva a «S», sempre tra 3% e 90% (non si dice mai «certo»). È una stima di partenza, non ancora tarata sui tuoi straordinari veri
+// (si tarerà con l'archivio delle navi). `fattore` < 1 per i casi più difficili da prevedere (gli scambi di turno).
+export const probabilita = (punteggio: number, fattore = 1): number => Math.round(Math.min(90, Math.max(3, 100 / (1 + Math.exp(-(punteggio * fattore - 60) / 16)))));
+
 // --- Gli straordinari che potrebbero chiederti ---
 export type Livello = "alta" | "media" | "bassa";
-export type OpzioneExtra = { extra: string[]; da: number; a: number; punteggio: number; motivi: string[] };
+export type OpzioneExtra = { extra: string[]; da: number; a: number; punteggio: number; probabilita: number; motivi: string[] };
 // Un giorno: le opzioni di turno extra (dalla più probabile), oppure solo la vigilia di un arrivo.
-export type PrevisioneGiorno = { data: string; livello: Livello; punteggio: number; tuoiTurni: string[]; festa: string | null; opzioni: OpzioneExtra[]; vigilia: string | null };
+export type PrevisioneGiorno = { data: string; livello: Livello; punteggio: number; probabilita: number; tuoiTurni: string[]; festa: string | null; opzioni: OpzioneExtra[]; vigilia: string | null };
 
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const ore = (n: number) => `${Math.round(n)} h`;
@@ -123,7 +127,7 @@ export function previsioneStraordinari(navi: Nave[], oggi: string, adesso: numbe
       if (a <= adesso) continue; // già passato
       if (!senzaConflitti(data, [...new Set([...g.codici, ...extra])], extra)) continue;
       const { punteggio, motivi } = punteggioExtra(navi, da, a, festa);
-      if (punteggio >= 20) opzioni.push({ extra, da, a, punteggio, motivi });
+      if (punteggio >= 20) opzioni.push({ extra, da, a, punteggio, probabilita: probabilita(punteggio), motivi });
     }
     opzioni.sort((x, y) => y.punteggio - x.punteggio || x.extra.length - y.extra.length);
 
@@ -138,7 +142,7 @@ export function previsioneStraordinari(navi: Nave[], oggi: string, adesso: numbe
     }
     const punteggio = opzioni[0]?.punteggio ?? (vigilia ? (festa ? 40 : 30) : 0);
     if (punteggio < 20) continue;
-    out.push({ data, livello: livelloDi(punteggio), punteggio, tuoiTurni: g.codici, festa, opzioni: opzioni.slice(0, 3), vigilia });
+    out.push({ data, livello: livelloDi(punteggio), punteggio, probabilita: probabilita(punteggio), tuoiTurni: g.codici, festa, opzioni: opzioni.slice(0, 3), vigilia });
   }
   return out;
 }
@@ -146,7 +150,7 @@ export function previsioneStraordinari(navi: Nave[], oggi: string, adesso: numbe
 // --- Scambi di turno (più difficili da prevedere) ---
 // Es. «un 3+4 oggi al posto del 3 di domani» (anticipo) o «oggi libero e domani 3+4 al posto del 3 di oggi» (posticipo):
 // succede quando in un giorno c'è molto lavoro e nell'altro poco. Si propongono solo se i riposi e i doppi restano in regola.
-export type ScambioTurno = { tipo: "anticipo" | "posticipo"; data: string; altraData: string; extra: string; perso: string; punteggio: number; motivi: string[] };
+export type ScambioTurno = { tipo: "anticipo" | "posticipo"; data: string; altraData: string; extra: string; perso: string; punteggio: number; probabilita: number; motivi: string[] };
 
 function unico(g: ReturnType<typeof giornoEffettivo>): string | null {
   return g && !g.modifica && g.codici.length === 1 ? g.codici[0] : null; // giorni normali con un solo turno
@@ -175,7 +179,7 @@ export function scambiPossibili(navi: Nave[], oggi: string, adesso: number, gior
         const prima = violazioni().filter(tocca).length;
         if (conModificaProvvisoria(mods, () => violazioni().filter(tocca).length) > prima) continue;
         const punteggio = Math.round(Math.min(70, ps.punteggio * 0.6 + (25 - pm.punteggio) * 0.4));
-        out.push({ tipo, data: piu, altraData: meno, extra: e, perso: codMeno, punteggio, motivi: [...ps.motivi.slice(0, 2), pm.punteggio === 0 ? `il turno ${codMeno} di ${meno.slice(8)}/${meno.slice(5, 7)} è senza navi` : `il turno ${codMeno} di ${meno.slice(8)}/${meno.slice(5, 7)} è leggero`] });
+        out.push({ tipo, data: piu, altraData: meno, extra: e, perso: codMeno, punteggio, probabilita: probabilita(punteggio, 0.75), motivi: [...ps.motivi.slice(0, 2), pm.punteggio === 0 ? `il turno ${codMeno} di ${meno.slice(8)}/${meno.slice(5, 7)} è senza navi` : `il turno ${codMeno} di ${meno.slice(8)}/${meno.slice(5, 7)} è leggero`] });
       }
     };
     prova("anticipo", d1, a, d2, b); // oggi più lavoro, domani libero

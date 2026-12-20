@@ -81,7 +81,7 @@ export default function NaviVista() {
               <div key={g.data} className="rounded-2xl bg-card p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-bold">{giornoBreve(g.data)}{g.festa ? <span className="ml-2 text-xs font-semibold text-muted">{g.festa}</span> : null}</div>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${COLORE[g.livello]}`}>{g.livello}</span>
+                  <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-extrabold tabular-nums ${COLORE[g.livello]}`}>{g.probabilita}%</span>
                 </div>
                 <div className="mt-0.5 text-xs text-muted">Tu: {g.tuoiTurni.length ? `turno ${g.tuoiTurni.join("+")}` : "riposo"}</div>
                 {g.opzioni.length > 0 ? (
@@ -89,7 +89,7 @@ export default function NaviVista() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {g.opzioni.map((o) => (
                         <span key={o.extra.join("+")} className="rounded-lg bg-ov/10 px-2 py-1 text-xs font-semibold">
-                          +{o.extra.length > 1 ? `turni ${o.extra.join("+")}` : `turno ${o.extra[0]}`} <span className="font-normal text-muted">{turnoOrario(g.data, o.extra[0]).slice(0, 5)}–{turnoOrario(g.data, o.extra[o.extra.length - 1]).slice(6)}</span>
+                          +{o.extra.length > 1 ? `turni ${o.extra.join("+")}` : `turno ${o.extra[0]}`} <span className="font-normal text-muted">{turnoOrario(g.data, o.extra[0]).slice(0, 5)}–{turnoOrario(g.data, o.extra[o.extra.length - 1]).slice(6)}</span> <span className="tabular-nums text-foreground/80">· {o.probabilita}%</span>
                         </span>
                       ))}
                     </div>
@@ -100,7 +100,7 @@ export default function NaviVista() {
                 )}
               </div>
             ))}
-            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave, e a terminal chiuso (festività) le navi non contano; considera solo turni extra senza conflitti di riposo. Il sito non dice quanti container ci sono: non è una certezza.</p>
+            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave, e a terminal chiuso (festività) le navi non contano; considera solo turni extra senza conflitti di riposo. Le percentuali sono indicative: nascono da queste regole e non sono ancora tarate sui tuoi straordinari veri (il sito non dice quanti container ci sono). Non sono una certezza.</p>
           </section>
 
           {scambi.length > 0 && (
@@ -108,7 +108,10 @@ export default function NaviVista() {
               <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Repeat size={15} /> Scambi di turno possibili</h2>
               {scambi.map((x) => (
                 <div key={x.data + x.altraData} className="rounded-2xl bg-card p-3.5">
-                  <div className="font-bold">{giornoBreve(x.data)} <span className="font-semibold text-muted">+turno {x.extra}</span> <span className="text-muted">al posto del turno {x.perso} di {giornoBreve(x.altraData)}</span></div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-bold">{giornoBreve(x.data)} <span className="font-semibold text-muted">+turno {x.extra}</span> <span className="text-muted">al posto del turno {x.perso} di {giornoBreve(x.altraData)}</span></div>
+                    <span className="shrink-0 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[12px] font-extrabold tabular-nums text-amber-300">{x.probabilita}%</span>
+                  </div>
                   <p className="mt-1.5 text-[13px] leading-snug text-muted">{x.motivi.join(" · ")}</p>
                 </div>
               ))}
