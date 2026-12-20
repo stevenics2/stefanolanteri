@@ -68,8 +68,8 @@ export default function NaviVista() {
             <NaviGrafico navi={navi} turni={turni14} giorni={tutteLeGiornate.filter((g) => g.livello !== "bassa")} oggi={oggi} adesso={adesso} scorriA={giornoScelto} ripartiDa={giro} />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted">
               <span><span className="mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#2563eb" }} />i tuoi turni</span>
-              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm border border-dashed border-red-400 bg-red-500/20" />extra probabile</span>
-              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm border border-dashed border-amber-400 bg-amber-500/20" />extra possibile</span>
+              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm border border-dashed border-red-400 bg-red-500/20" />overtime probabile</span>
+              <span><span className="mr-1 inline-block h-2 w-3 rounded-sm border border-dashed border-amber-400 bg-amber-500/20" />overtime possibile</span>
               <span><span className="mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#3b82f6" }} />MSC <span className="ml-1.5 mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#ec4899" }} />CMA <span className="ml-1.5 mr-1 inline-block h-2 w-3 rounded-sm" style={{ background: "#10b981" }} />Evergreen</span>
             </div>
           </section>
@@ -100,7 +100,7 @@ export default function NaviVista() {
                 )}
               </div>
             ))}
-            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave, e a terminal chiuso (festività) le navi non contano; considera solo turni extra senza conflitti di riposo. Le percentuali sono indicative: nascono da queste regole e non sono ancora tarate sui tuoi straordinari veri (il sito non dice quanti container ci sono). Non sono una certezza.</p>
+            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave, e a terminal chiuso (festività) le navi non contano; considera solo turni in overtime senza conflitti di riposo. Le percentuali sono indicative: nascono da queste regole e non sono ancora tarate sui tuoi straordinari veri (il sito non dice quanti container ci sono). Non sono una certezza.</p>
           </section>
 
           {scambi.length > 0 && (

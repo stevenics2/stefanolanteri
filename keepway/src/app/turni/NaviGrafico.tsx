@@ -17,7 +17,7 @@ const coloreNave = (nome: string) => (/^(MSC|MED)\b/.test(nome) ? "#3b82f6" : /^
 const COLORE_LIVELLO: Record<Livello, string> = { alta: "#ef4444", media: "#f59e0b", bassa: "#38bdf8" };
 const hhmm = (ms: number) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 
-// La linea del tempo delle navi: una barra per nave sui prossimi giorni, i tuoi turni in blu, i turni extra possibili in rosso/ambra.
+// La linea del tempo delle navi: una barra per nave sui prossimi giorni, i tuoi turni in blu, i turni in overtime possibili in rosso/ambra.
 export default function NaviGrafico({ navi, turni, giorni, oggi, adesso, scorriA, ripartiDa }: { navi: Nave[]; turni: TurnoConNavi[]; giorni: PrevisioneGiorno[]; oggi: string; adesso: number; scorriA: string | null; ripartiDa: number }) {
   const inizio = intervalloTurno(oggi, "1")!.da - ORA; // la mezzanotte di oggi
   const N = 14;
@@ -63,7 +63,7 @@ export default function NaviGrafico({ navi, turni, giorni, oggi, adesso, scorriA
         {/* etichette di riga, ferme a sinistra */}
         <div className="sticky left-0 z-20 float-left h-full w-14 bg-card/95 backdrop-blur-sm" style={{ borderRight: "1px solid rgba(255,255,255,0.08)" }}>
           <div className="absolute text-[10px] font-extrabold uppercase tracking-wide text-sky-300" style={{ top: 26 + 4 }}>Tu</div>
-          <div className="absolute text-[10px] font-extrabold uppercase tracking-wide text-amber-300" style={{ top: 26 + RIGA + 4 }}>Extra</div>
+          <div className="absolute text-[8.5px] font-extrabold uppercase tracking-tight text-amber-300" style={{ top: 26 + RIGA + 5 }}>Overtime</div>
           <div className="absolute text-[10px] font-extrabold uppercase tracking-wide text-muted" style={{ top: 26 + 2 * RIGA + 12 }}>Navi</div>
         </div>
         <div className="absolute" style={{ left: 56, top: 0, width: N * PX_GIORNO, height: alto }}>
@@ -77,7 +77,7 @@ export default function NaviGrafico({ navi, turni, giorni, oggi, adesso, scorriA
           {turni.map((t) => (
             <div key={`${t.data}-${t.codice}`} className="absolute z-[6] flex items-center justify-center rounded-md text-[10px] font-extrabold text-white" style={{ left: x(t.da), width: x(t.a) - x(t.da), top: 26 + 3, height: RIGA - 6, background: "#2563eb" }}>{t.codice}</div>
           ))}
-          {/* i turni extra più probabili, per giorno */}
+          {/* i turni in overtime più probabili, per giorno */}
           {giorni.map((g) => {
             const o = g.opzioni[0];
             const c = COLORE_LIVELLO[g.livello];

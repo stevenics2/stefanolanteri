@@ -621,3 +621,5 @@
 ## Probabilità in % per gli straordinari
 - Ogni giorno e ogni turno extra della scheda Navi ha una percentuale (`probabilita(punteggio)`): curva a «S» sul punteggio 0–100, centro 60, tra 3% e 90% (mai «certo»); per gli scambi di turno il punteggio vale ×0,75 (più difficili da prevedere). La percentuale è quella che ti chiedano **quel turno extra** in quel giorno.
 - È indicativa: nasce dalle regole (navi, tempo in banchina, domeniche e festivi, chiusure, vigilie) e non è ancora tarata sugli straordinari veri. Si tara con l'archivio delle navi (`navi_storico`) confrontato con gli straordinari segnati in app.
+
+- Nella scheda Navi i turni extra si chiamano **OVERTIME** (riga del grafico, legenda, nota); «straordinari» resta nei titoli e nel Recap.
