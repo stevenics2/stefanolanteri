@@ -7,6 +7,7 @@
 //  - se lavori un giorno senza navi e il giorno dopo ne arriva una (il «giorno prima di un arrivo»), è un giorno da tenere d'occhio.
 // Il sito non dice quanti container ci sono né quante gru servono: è una stima, non una certezza.
 import { conModificaProvvisoria, extraConsentiti, giornoEffettivo, intervalloTurno, violazioni } from "./calendario";
+import { chiusuraA, chiusureTra, type Chiusura } from "./chiusure";
 import { dataPiù, oggiLocale } from "./date";
 import type { Nave } from "./navi";
 import type { Modifica } from "./tipi";
@@ -32,7 +33,7 @@ export function motivoFesta(data: string): string | null {
 // --- Cosa trovi a lavoro ---
 export type RuoloNave = "arriva" | "parte" | "in banchina";
 export type NaveInTurno = { nave: Nave; ruolo: RuoloNave; ore: number }; // ore = quanto resta dentro il turno
-export type TurnoConNavi = { data: string; codice: string; da: number; a: number; navi: NaveInTurno[]; contemporanee: number };
+export type TurnoConNavi = { data: string; codice: string; da: number; a: number; navi: NaveInTurno[]; contemporanee: number; chiusure: Chiusura[] }; // chiusure = quelle del terminal che toccano il turno
 
 export function naviNelloIntervallo(navi: Nave[], da: number, a: number): NaveInTurno[] {
   return navi
@@ -47,7 +48,7 @@ export function naviNelloIntervallo(navi: Nave[], da: number, a: number): NaveIn
 
 function massimoInsieme(navi: Nave[], da: number, a: number): number {
   let max = 0;
-  for (let t = da; t < a; t += 15 * 60_000) max = Math.max(max, navi.filter((n) => n.arrivo <= t && n.partenza > t).length);
+  for (let t = da; t < a; t += 15 * 60_000) if (!chiusuraA(t)) max = Math.max(max, navi.filter((n) => n.arrivo <= t && n.partenza > t).length);
   return max;
 }
 
@@ -61,7 +62,7 @@ export function turniConNavi(navi: Nave[], oggi: string, giorni = 14): TurnoConN
     for (const codice of [...g.codici].sort()) {
       const iv = intervalloTurno(data, codice);
       if (!iv) continue;
-      out.push({ data, codice, da: iv.da, a: iv.a, navi: naviNelloIntervallo(navi, iv.da, iv.a), contemporanee: massimoInsieme(navi, iv.da, iv.a) });
+      out.push({ data, codice, da: iv.da, a: iv.a, navi: naviNelloIntervallo(navi, iv.da, iv.a), contemporanee: massimoInsieme(navi, iv.da, iv.a), chiusure: chiusureTra(iv.da, iv.a) });
     }
   }
   return out;
@@ -89,7 +90,7 @@ function senzaConflitti(data: string, codici: string[], extra: string[]): boolea
 function punteggioExtra(navi: Nave[], da: number, a: number, festa: string | null): { punteggio: number; motivi: string[] } {
   const dentro = naviNelloIntervallo(navi, da, a);
   let coperti = 0, campioni = 0;
-  for (let t = da; t < a; t += 15 * 60_000) { campioni++; if (navi.some((n) => n.arrivo <= t && n.partenza > t)) coperti++; }
+  for (let t = da; t < a; t += 15 * 60_000) { campioni++; if (!chiusuraA(t) && navi.some((n) => n.arrivo <= t && n.partenza > t)) coperti++; } // con il terminal chiuso le navi non lavorano
   const copertura = campioni ? coperti / campioni : 0;
   if (copertura === 0) return { punteggio: 0, motivi: [] };
   const insieme = massimoInsieme(navi, da, a);
@@ -131,8 +132,9 @@ export function previsioneStraordinari(navi: Nave[], oggi: string, adesso: numbe
     if (!riposo && opzioni.length === 0) {
       const mieNavi = g.codici.some((c) => { const iv = intervalloTurno(data, c)!; return naviNelloIntervallo(navi, iv.da, iv.a).length > 0; });
       const domani = dataPiù(data, 1);
-      const arriva = navi.filter((n) => oggiLocale(new Date(n.arrivo)) === domani).sort((x, y) => x.arrivo - y.arrivo)[0];
-      if (!mieNavi && arriva) vigilia = `domani alle ${hhmm(arriva.arrivo)} arriva ${arriva.nome}`;
+      const inizioLavoro = (n: Nave) => { const c = chiusuraA(n.arrivo); return c ? c.a : n.arrivo; }; // se arriva a terminal chiuso, comincia alla riapertura
+      const arriva = navi.filter((n) => oggiLocale(new Date(inizioLavoro(n))) === domani).sort((x, y) => inizioLavoro(x) - inizioLavoro(y))[0];
+      if (!mieNavi && arriva) vigilia = `domani alle ${hhmm(inizioLavoro(arriva))} ${inizioLavoro(arriva) !== arriva.arrivo ? "(dopo la chiusura) " : ""}arriva ${arriva.nome}`;
     }
     const punteggio = opzioni[0]?.punteggio ?? (vigilia ? (festa ? 40 : 30) : 0);
     if (punteggio < 20) continue;

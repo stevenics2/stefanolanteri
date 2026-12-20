@@ -97,7 +97,7 @@ export default function NaviVista() {
                 )}
               </div>
             ))}
-            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave; considera solo turni extra senza conflitti di riposo. Il sito non dice quanti container ci sono: non è una certezza.</p>
+            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave, e a terminal chiuso (festività) le navi non contano; considera solo turni extra senza conflitti di riposo. Il sito non dice quanti container ci sono: non è una certezza.</p>
           </section>
 
           {scambi.length > 0 && (
@@ -122,6 +122,9 @@ export default function NaviVista() {
                   <div className="font-bold">{giornoBreve(t.data)} <span className="font-semibold text-muted">· turno {t.codice}</span></div>
                   <div className="text-xs tabular-nums text-muted">{hhmm(t.da)}–{hhmm(t.a)}</div>
                 </div>
+                {t.chiusure.map((c) => (
+                  <p key={c.da} className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-slate-500/15 px-2 py-1 text-xs font-semibold text-slate-300">Terminal chiuso per {c.nome}: {giornoOra(c.da)} → {giornoOra(c.a)}</p>
+                ))}
                 {t.navi.length === 0 ? (
                   <p className="mt-1 text-sm text-muted">Nessuna nave in banchina.</p>
                 ) : (

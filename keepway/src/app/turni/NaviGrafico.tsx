@@ -5,6 +5,7 @@ import type { Nave } from "@/lib/navi";
 import { motivoFesta, type Livello, type PrevisioneGiorno, type TurnoConNavi } from "@/lib/naviTurni";
 import { GIORNI_BREVI, dataPiù } from "@/lib/date";
 import { intervalloTurno } from "@/lib/calendario";
+import { chiusureTra } from "@/lib/chiusure";
 
 const ORA = 3_600_000;
 const PX_ORA = 3.6; // 1 giorno = ~86 px
@@ -66,9 +67,15 @@ export default function NaviGrafico({ navi, turni, giorni, oggi, adesso, scorriA
           <div className="absolute text-[10px] font-extrabold uppercase tracking-wide text-muted" style={{ top: 26 + 2 * RIGA + 12 }}>Navi</div>
         </div>
         <div className="absolute" style={{ left: 56, top: 0, width: N * PX_GIORNO, height: alto }}>
+          {/* le chiusure del terminal per festività: a righe, su tutte le righe */}
+          {chiusureTra(inizio, fine).map((c) => (
+            <div key={c.da} className="absolute top-0 z-[5] overflow-hidden" style={{ left: x(c.da), width: x(c.a) - x(c.da), height: alto, background: "repeating-linear-gradient(135deg, rgba(148,163,184,0.20) 0 6px, rgba(148,163,184,0.06) 6px 12px)", borderLeft: "1px solid rgba(148,163,184,0.5)", borderRight: "1px solid rgba(148,163,184,0.5)" }}>
+              <span className="absolute bottom-1 left-1 rounded bg-background/80 px-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-300">{c.nome}: chiuso</span>
+            </div>
+          ))}
           {/* i tuoi turni */}
           {turni.map((t) => (
-            <div key={`${t.data}-${t.codice}`} className="absolute flex items-center justify-center rounded-md text-[10px] font-extrabold text-white" style={{ left: x(t.da), width: x(t.a) - x(t.da), top: 26 + 3, height: RIGA - 6, background: "#2563eb" }}>{t.codice}</div>
+            <div key={`${t.data}-${t.codice}`} className="absolute z-[6] flex items-center justify-center rounded-md text-[10px] font-extrabold text-white" style={{ left: x(t.da), width: x(t.a) - x(t.da), top: 26 + 3, height: RIGA - 6, background: "#2563eb" }}>{t.codice}</div>
           ))}
           {/* i turni extra più probabili, per giorno */}
           {giorni.map((g) => {
