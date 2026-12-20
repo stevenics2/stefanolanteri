@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { GIORNI_BREVI, dataPiù, giornoSettimana } from "@/lib/date";
 import { previsioneStraordinari, scambiPossibili, turniConNavi, type Livello, type RuoloNave } from "@/lib/naviTurni";
 import NaviGrafico from "./NaviGrafico";
-import { intervalloTurno, versioneCalendario } from "@/lib/calendario";
+import { giornoEffettivo, intervalloTurno, versioneCalendario } from "@/lib/calendario";
+import { chiusureTra } from "@/lib/chiusure";
 import { useStore } from "@/lib/store";
 import { useNavi } from "@/lib/useNavi";
 
@@ -30,6 +31,8 @@ export default function NaviVista() {
   const tutteLeGiornate = useMemo(() => (navi.length && oggi && adesso > 0 ? previsioneStraordinari(navi, oggi, adesso, 14) : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   const scambi = useMemo(() => (navi.length && oggi && adesso > 0 ? scambiPossibili(navi, oggi, adesso, 14) : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   const turni14 = useMemo(() => (navi.length && oggi ? turniConNavi(navi, oggi, 14) : []), [navi, oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  // i turni del roster che saltano perché il terminal è chiuso (Natale, Capodanno...)
+  const saltati = useMemo(() => (oggi ? Array.from({ length: 14 }, (_, i) => dataPiù(oggi, i)).map((d) => ({ d, g: giornoEffettivo(d) })).filter((x) => x.g?.chiusura).map((x) => ({ data: x.d, nome: x.g!.chiusura!.nome, turni: x.g!.chiusura!.saltati, fine: chiusureTra(intervalloTurno(x.d, x.g!.chiusura!.saltati[0])!.da, intervalloTurno(x.d, x.g!.chiusura!.saltati[0])!.a)[0].a })) : []), [oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   const giorniStriscia = Array.from({ length: 14 }, (_, i) => (oggi ? dataPiù(oggi, i) : ""));
   const futuri = navi.filter((n) => n.partenza > adesso).sort((a, b) => a.arrivo - b.arrivo);
 
@@ -115,6 +118,12 @@ export default function NaviVista() {
 
           <section className="space-y-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Anchor size={15} /> Cosa trovi nei tuoi turni</h2>
+            {saltati.map((x) => (
+              <div key={x.data} className="rounded-2xl bg-slate-500/15 p-3.5">
+                <div className="font-bold">{giornoBreve(x.data)} <span className="font-semibold text-muted">· turno {x.turni.join("+")} saltato</span></div>
+                <p className="mt-1 text-sm text-slate-300">Terminal chiuso per {x.nome} fino a {giornoOra(x.fine)}: non lavori.</p>
+              </div>
+            ))}
             {turni.length === 0 && <p className="rounded-2xl bg-card p-4 text-sm text-muted">Nei prossimi giorni non hai turni.</p>}
             {turni.map((t) => (
               <div key={`${t.data}-${t.codice}`} className="rounded-2xl bg-card p-3.5">

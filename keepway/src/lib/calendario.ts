@@ -1,4 +1,5 @@
 import roster from "@/data/roster.json";
+import { chiusureTra } from "./chiusure";
 import type { Assenza, Modifica } from "./tipi";
 
 // Il calendario "effettivo": i turni importati dall'Excel + le modifiche fatte a mano (straordinari, cambi, assenze).
@@ -48,8 +49,9 @@ export type GiornoEffettivo = {
   data: string;
   codiceBase: string; // come nel file importato: "3", "1 + 4", "RD"
   baseCodici: string[];
-  codici: string[]; // i turni del giorno, modifiche comprese
+  codici: string[]; // i turni che lavori nel giorno, modifiche comprese (senza quelli che saltano per una chiusura del terminal)
   riposo: boolean; // nessun turno (riposo, ferie, malattia...)
+  chiusura?: { nome: string; saltati: string[] }; // turni del roster che non si lavorano perché il terminal è chiuso per festività
   etichetta: string; // "3", "2+3", "R - (ex 3)", "FERIE"
   orario: string; // "07:00–19:00"
   unita: string;
@@ -88,17 +90,23 @@ export function giornoEffettivo(data: string): GiornoEffettivo | undefined {
   if (!r) return undefined;
   const baseCodici = codiciDa(r.t);
   const m = modifiche.get(data);
-  const codici = m ? m.codici : baseCodici;
+  const previsti = m ? m.codici : baseCodici;
+  // i turni che cadono interi in una chiusura del terminal (Natale, Capodanno, 1 maggio, Ferragosto) non si lavorano
+  const chiusi = previsti.filter((c) => { const iv = intervalloTurno(data, c); return !!iv && chiusureTra(iv.da, iv.a).some((x) => x.da <= iv.da && x.a >= iv.a); });
+  const codici = previsti.filter((c) => !chiusi.includes(c));
   const riposo = codici.length === 0;
+  const chiusura = chiusi.length ? { nome: chiusureTra(intervalloTurno(data, chiusi[0])!.da, intervalloTurno(data, chiusi[0])!.a)[0].nome, saltati: chiusi } : undefined;
 
   let etichetta: string;
   if (m?.tipo === "assenza" && codici.length > 0 && m.assenzaTurno?.length) etichetta = `${NOMI_ASSENZA[m.assenza ?? "altro"]} (${unisci(m.assenzaTurno)}) · ${unisci(codici)}`; // assenza su un solo turno: lavori gli altri
   else if (m?.tipo === "assenza") etichetta = `${NOMI_ASSENZA[m.assenza ?? "altro"]}${m.mostraEx && m.ex ? ` - (ex ${m.ex})` : ""}`;
+  else if (riposo && chiusura) etichetta = `CHIUSURA - (ex ${unisci(chiusi)})`;
+  else if (chiusura) etichetta = `${unisci(codici)} · ${unisci(chiusi)} chiuso`;
   else if (riposo) etichetta = `${r.t === "RD" ? "RD" : "R"}${m?.mostraEx && m.ex ? ` - (ex ${m.ex})` : ""}`;
   else etichetta = `${unisci(codici)}${m?.mostraEx && m.ex ? ` - (ex ${m.ex})` : ""}`;
 
   const straordinario = m?.tipo === "straordinario" && m.extra?.length ? { orari: ordina(codici).map((c) => TURNI[c]).filter(Boolean).map((i) => `${hh(i.da)}–${hh(i.a)}`) } : undefined;
-  return { data, codiceBase: r.t, baseCodici, codici, riposo, etichetta, orario: riposo ? "" : orarioDi(codici), unita: r.u, modifica: m, straordinario };
+  return { data, codiceBase: r.t, baseCodici, codici, riposo, etichetta, orario: riposo ? "" : orarioDi(codici), unita: r.u, modifica: m, straordinario, chiusura };
 }
 
 // Il turno `codice` di `data` come intervallo di istanti reali (ms): serve per confrontarlo con le navi.

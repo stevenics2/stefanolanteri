@@ -120,6 +120,7 @@ function Blocco({ g, avviso }: { g: GiornoEffettivo; avviso?: string }) {
   const assenza = g.modifica?.tipo === "assenza" && g.riposo; // assenza piena; su un solo turno il blocco resta blu con la striscia
   let classe: string;
   if (assenza) classe = "border border-amber-500/60 bg-amber-500/15 text-amber-100";
+  else if (g.riposo && g.chiusura) classe = "border border-slate-400/50 bg-slate-500/15 text-slate-200";
   else if (g.riposo) classe = "border border-emerald-500/60 bg-emerald-500/15 text-emerald-100";
   else classe = "bg-blue-700 text-white";
 

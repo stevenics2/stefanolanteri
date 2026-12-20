@@ -22,6 +22,7 @@ function stileTurno(g: GiornoEffettivo | undefined) {
   if (!g) return "bg-ov/5 text-muted";
   if (g.modifica?.tipo === "assenza" && g.riposo) return "bg-amber-500/25 text-amber-100";
   if (g.modifica?.tipo === "assenza") return "bg-blue-600 text-white ring-2 ring-inset ring-amber-400"; // assenza su un solo turno: lavori gli altri
+  if (g.riposo && g.chiusura) return "bg-slate-500/25 text-slate-200"; // il terminal è chiuso: non lavori
   if (g.riposo) return "bg-emerald-500/20 text-emerald-200";
   return "bg-blue-600 text-white";
 }
@@ -31,6 +32,7 @@ function testoCasella(g: GiornoEffettivo | undefined) {
   if (!g) return "";
   if (g.modifica?.tipo === "assenza" && g.riposo) return (g.modifica.assenza ?? "altro").slice(0, 3).toUpperCase();
   if (g.modifica?.tipo === "assenza") return `${(g.modifica.assenza ?? "altro").charAt(0).toUpperCase()}+${g.codici.join("+")}`;
+  if (g.riposo && g.chiusura) return "CH";
   if (g.riposo) return g.codiceBase === "RD" && !g.modifica ? "RD" : "R";
   return g.codici.join("+");
 }
