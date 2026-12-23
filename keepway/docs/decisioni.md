@@ -623,3 +623,10 @@
 - È indicativa: nasce dalle regole (navi, tempo in banchina, domeniche e festivi, chiusure, vigilie) e non è ancora tarata sugli straordinari veri. Si tara con l'archivio delle navi (`navi_storico`) confrontato con gli straordinari segnati in app.
 
 - Nella scheda Navi i turni extra si chiamano **OVERTIME** (riga del grafico, legenda, nota); «straordinari» resta nei titoli e nel Recap.
+
+## Navi: carico per turno e «Oppure: ripartizione dei turni»
+- **Perché**: l'azienda ha tolto 3 turni nei giorni leggeri (26 T3, 27 T2, 28 T1 → R) e ne ha messi 3 sui giorni pesanti (29: 3+4, 30: +3). Il vecchio modello premiava la sosta lunga di una nave e sapeva solo aggiungere turni.
+- **Carico a turni, non a ore**: ogni nave pesa quanto copre il turno al quadrato (arriva a metà turno o parte entro metà turno → vale molto meno; 50% → 0,25). Il lavoro si spalma sulla sosta (ore^0,6 / ore): una nave ferma 4 giorni da sola è un turno leggero. Più navi insieme sommano. Punteggio = 100·(1−e^(−P/0,45)). Con il terminal chiuso le navi non contano.
+- **Straordinari**: invariati nell'uso (stessa lista, stesse %), ma con il nuovo punteggio; per ogni giorno si mostrano le migliori singole e le coppie attaccate (2+3, 3+4).
+- **Ripartizioni (cambi turno)**: sezione «Oppure». Se tolgono un turno devono rimpiazzarlo: tanti turni leggeri (carico ≤35) quanti ne vengono aggiunti sui giorni pesanti vicini (≥50). Probabilità più bassa degli straordinari. Sostituisce i vecchi «scambi di turno» adiacenti.
+- **Limite noto**: sul caso reale il 27/12 T2 resta «pesante» (MONICA + RACHEL F. insieme) mentre l'azienda l'ha tolto: senza dimensione/peso delle navi non si distingue. Un solo caso: da tarare quando ne arrivano altri.

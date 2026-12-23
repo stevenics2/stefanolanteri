@@ -3,7 +3,7 @@
 import { Anchor, CalendarClock, RefreshCw, Repeat, Ship, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { GIORNI_BREVI, dataPiù, giornoSettimana } from "@/lib/date";
-import { previsioneStraordinari, scambiPossibili, turniConNavi, type Livello, type RuoloNave } from "@/lib/naviTurni";
+import { previsioneStraordinari, ripartizioniPossibili, turniConNavi, type Livello, type RuoloNave } from "@/lib/naviTurni";
 import NaviGrafico from "./NaviGrafico";
 import { giornoEffettivo, intervalloTurno, versioneCalendario } from "@/lib/calendario";
 import { chiusureTra } from "@/lib/chiusure";
@@ -29,7 +29,7 @@ export default function NaviVista() {
   const turni = useMemo(() => (navi.length && oggi ? turniConNavi(navi, oggi, 10) : []), [navi, oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   const giorni = useMemo(() => (navi.length && oggi && adesso > 0 ? previsioneStraordinari(navi, oggi, adesso, 14).filter((p) => p.livello !== "bassa") : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   const tutteLeGiornate = useMemo(() => (navi.length && oggi && adesso > 0 ? previsioneStraordinari(navi, oggi, adesso, 14) : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
-  const scambi = useMemo(() => (navi.length && oggi && adesso > 0 ? scambiPossibili(navi, oggi, adesso, 14) : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ripartizioni = useMemo(() => (navi.length && oggi && adesso > 0 ? ripartizioniPossibili(navi, oggi, adesso, 14) : []), [navi, oggi, adesso, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   const turni14 = useMemo(() => (navi.length && oggi ? turniConNavi(navi, oggi, 14) : []), [navi, oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
   // i turni del roster che saltano perché il terminal è chiuso (Natale, Capodanno...)
   const saltati = useMemo(() => (oggi ? Array.from({ length: 14 }, (_, i) => dataPiù(oggi, i)).map((d) => ({ d, g: giornoEffettivo(d) })).filter((x) => x.g?.chiusura).map((x) => ({ data: x.d, nome: x.g!.chiusura!.nome, turni: x.g!.chiusura!.saltati, fine: chiusureTra(intervalloTurno(x.d, x.g!.chiusura!.saltati[0])!.da, intervalloTurno(x.d, x.g!.chiusura!.saltati[0])!.a)[0].a })) : []), [oggi, chiaveCal]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,22 +100,36 @@ export default function NaviVista() {
                 )}
               </div>
             ))}
-            <p className="text-[11px] leading-snug text-muted">È una stima: conta quanto resta una nave in banchina, le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave, e a terminal chiuso (festività) le navi non contano; considera solo turni in overtime senza conflitti di riposo. Le percentuali sono indicative: nascono da queste regole e non sono ancora tarate sui tuoi straordinari veri (il sito non dice quanti container ci sono). Non sono una certezza.</p>
+            <p className="text-[11px] leading-snug text-muted">È una stima: si ragiona per turni (una nave che arriva a metà turno o parte entro metà turno pesa molto meno), conta il lavoro per ora (una nave ferma a lungo ne ha poco), le navi insieme, domeniche e festivi e il giorno prima dell&apos;arrivo di una nave, e a terminal chiuso (festività) le navi non contano; considera solo turni in overtime senza conflitti di riposo. Le percentuali sono indicative: nascono da queste regole e non sono ancora tarate sui tuoi straordinari veri (il sito non dice quanti container ci sono). Non sono una certezza.</p>
           </section>
 
-          {scambi.length > 0 && (
+          {ripartizioni.length > 0 && (
             <section className="space-y-2">
-              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Repeat size={15} /> Scambi di turno possibili</h2>
-              {scambi.map((x) => (
-                <div key={x.data + x.altraData} className="rounded-2xl bg-card p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-bold">{giornoBreve(x.data)} <span className="font-semibold text-muted">+turno {x.extra}</span> <span className="text-muted">al posto del turno {x.perso} di {giornoBreve(x.altraData)}</span></div>
-                    <span className="shrink-0 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[12px] font-extrabold tabular-nums text-amber-300">{x.probabilita}%</span>
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted"><Repeat size={15} /> Oppure: ripartizione dei turni</h2>
+              {ripartizioni.map((r) => (
+                <div key={r.mette.map((m) => m.data).join("")} className="rounded-2xl bg-card p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-muted">fino a {r.turniDaSpostare} {r.turniDaSpostare === 1 ? "turno" : "turni"} spostat{r.turniDaSpostare === 1 ? "o" : "i"}</div>
+                    <span className="shrink-0 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[12px] font-extrabold tabular-nums text-amber-300">{r.probabilita}%</span>
                   </div>
-                  <p className="mt-1.5 text-[13px] leading-snug text-muted">{x.motivi.join(" · ")}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div className="rounded-xl bg-slate-500/15 p-2.5">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wide text-slate-300">Possono toglierti · R</div>
+                      <ul className="mt-1 space-y-1 text-[13px]">
+                        {r.toglie.map((t) => <li key={t.data + t.codice}><b>{giornoBreve(t.data)}</b> <span className="text-muted">turno {t.codice}</span></li>)}
+                      </ul>
+                    </div>
+                    <div className="rounded-xl bg-red-500/10 p-2.5">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wide text-red-300">E metterti</div>
+                      <ul className="mt-1 space-y-1 text-[13px]">
+                        {r.mette.map((m) => <li key={m.data}><b>{giornoBreve(m.data)}</b> <span className="text-muted">+turno {m.extra.join("+")}</span></li>)}
+                      </ul>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[13px] leading-snug text-muted">Leggeri: {r.toglie.map((t) => t.motivi[0]).filter(Boolean).slice(0, 2).join("; ")}. Pesanti: {r.mette[0].motivi.slice(0, 2).join("; ")}.</p>
                 </div>
               ))}
-              <p className="text-[11px] leading-snug text-muted">Più difficili da prevedere: succedono quando un giorno ha molto lavoro e il vicino poco.</p>
+              <p className="text-[11px] leading-snug text-muted">Se ti tolgono un turno devono rimpiazzarlo: ne tolgono tanti quanti ne aggiungono. Più difficile da prevedere dello straordinario.</p>
             </section>
           )}
 
@@ -132,7 +146,10 @@ export default function NaviVista() {
               <div key={`${t.data}-${t.codice}`} className="rounded-2xl bg-card p-3.5">
                 <div className="flex items-baseline justify-between">
                   <div className="font-bold">{giornoBreve(t.data)} <span className="font-semibold text-muted">· turno {t.codice}</span></div>
-                  <div className="text-xs tabular-nums text-muted">{hhmm(t.da)}–{hhmm(t.a)}</div>
+                  <div className="flex items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${t.carico >= 60 ? "bg-red-500/20 text-red-300" : t.carico >= 35 ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/15 text-emerald-300"}`}>{t.carico >= 60 ? "carico pesante" : t.carico >= 35 ? "carico medio" : "carico leggero"}</span>
+                    <span className="text-xs tabular-nums text-muted">{hhmm(t.da)}–{hhmm(t.a)}</span>
+                  </div>
                 </div>
                 {t.chiusure.map((c) => (
                   <p key={c.da} className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-slate-500/15 px-2 py-1 text-xs font-semibold text-slate-300">Terminal chiuso per {c.nome}: {giornoOra(c.da)} → {giornoOra(c.a)}</p>
