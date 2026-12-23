@@ -107,7 +107,10 @@ function caricoSegmento(navi: Nave[], da: number, a: number): { P: number; righe
     if (!presenti || !campioni) continue;
     const copertura = presenti / campioni;
     const sosta = (nave.partenza - nave.arrivo) / ORA;
-    righe.push({ nave, copertura, peso: copertura * copertura * intensita(Math.max(sosta, 1)) });
+    // nelle ultime 36 ore prima della partenza si chiude il lavoro (carico/scarico finale): la nave pesa di più
+    const allaPartenza = (nave.partenza - (da + a) / 2) / ORA;
+    const finale = allaPartenza > 0 && allaPartenza <= 36 ? 1.6 : 1;
+    righe.push({ nave, copertura, peso: copertura * copertura * intensita(Math.max(sosta, 1)) * finale });
   }
   return { P: righe.reduce((t, x) => t + x.peso, 0), righe };
 }
