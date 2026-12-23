@@ -630,3 +630,4 @@
 - **Straordinari**: invariati nell'uso (stessa lista, stesse %), ma con il nuovo punteggio; per ogni giorno si mostrano le migliori singole e le coppie attaccate (2+3, 3+4).
 - **Ripartizioni (cambi turno)**: sezione «Oppure». Se tolgono un turno devono rimpiazzarlo: tanti turni leggeri (carico ≤35) quanti ne vengono aggiunti sui giorni pesanti vicini (≥50). Probabilità più bassa degli straordinari. Sostituisce i vecchi «scambi di turno» adiacenti.
 - **Limite noto**: sul caso reale il 27/12 T2 resta «pesante» (MONICA + RACHEL F. insieme) mentre l'azienda l'ha tolto: senza dimensione/peso delle navi non si distingue. Un solo caso: da tarare quando ne arrivano altri.
+- Correzione: per ogni giorno si mostrano fino a 4 opzioni (prima 3). Sul 29/12 il 3+4 aveva lo stesso punteggio del 2+3 (64) e veniva tagliato dal limite.

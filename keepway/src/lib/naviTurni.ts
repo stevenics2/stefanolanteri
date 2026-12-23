@@ -190,7 +190,7 @@ export function previsioneStraordinari(navi: Nave[], oggi: string, adesso: numbe
     }
     const punteggio = opzioni[0]?.punteggio ?? (vigilia ? (festa ? 40 : 30) : 0);
     if (punteggio < 20) continue;
-    out.push({ data, livello: livelloDi(punteggio), punteggio, probabilita: probabilita(punteggio), tuoiTurni: g.codici, festa, opzioni: opzioni.slice(0, 3), vigilia });
+    out.push({ data, livello: livelloDi(punteggio), punteggio, probabilita: probabilita(punteggio), tuoiTurni: g.codici, festa, opzioni: opzioni.slice(0, 4), vigilia });
   }
   return out;
 }
