@@ -632,3 +632,9 @@
 - **Limite noto**: sul caso reale il 27/12 T2 resta «pesante» (MONICA + RACHEL F. insieme) mentre l'azienda l'ha tolto: senza dimensione/peso delle navi non si distingue. Un solo caso: da tarare quando ne arrivano altri.
 - Correzione: per ogni giorno si mostrano fino a 4 opzioni (prima 3). Sul 29/12 il 3+4 aveva lo stesso punteggio del 2+3 (64) e veniva tagliato dal limite.
 - Caso reale 26–31/12: lo snapshot con cui avevo fatto il confronto era vecchio (il feed del terminal sposta gli arrivi: MONICA è slittata dal 26/12 al 28/12 23:00). Col feed attuale 26/27/28 hanno 0 navi (la valle che l'azienda ha tolto) e il 29 è il picco: il modello li riconosce. Il 30 (MONICA sola, giorno prima della partenza) usciva solo 16%: aggiunto peso ×1,6 alle navi nelle ultime 36 ore prima della partenza → 33%. Lezione: gli ETA cambiano, le previsioni vanno rilette; per tarare il modello serve salvare lo snapshot del feed nel momento in cui l'azienda decide.
+
+## Notifiche: -80%
+- **Promemoria di task**: al massimo **2 al giorno** (prima quelle a orario fisso o spostate da te, poi le essenziali, poi le più vicine); una task con più orari conta una volta. Le altre non suonano: le trovi nell'app.
+- **Solleciti** (bucato, stufa…): da ogni 30 min per 12 h (24 avvisi) a **3** (subito, +30, +60 min); le lente (ogni 12 h) da 8 a **2**.
+- Invariati: appuntamenti, timer, sonno, sync salute, cambi piano, conflitti turni (sono rari o importanti).
+- Misura su uno stato di prova con 10 task cariche: 59 → 13 avvisi (−78%); per il giorno in corso 52 → 8 (−85%).

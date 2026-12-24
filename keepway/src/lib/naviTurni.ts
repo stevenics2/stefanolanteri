@@ -6,7 +6,7 @@
 //  - la domenica (e i festivi) i turni sono spesso scoperti: se c'è una nave, chiedono molto spesso;
 //  - se lavori un giorno senza navi e il giorno dopo ne arriva una (il «giorno prima di un arrivo»), è un giorno da tenere d'occhio.
 // Il sito non dice quanti container ci sono né quante gru servono: è una stima, non una certezza.
-import { combinazioneValida, conModificaProvvisoria, extraConsentiti, giornoEffettivo, intervalloTurno, violazioni } from "./calendario";
+import { conModificaProvvisoria, extraConsentiti, giornoEffettivo, intervalloTurno, violazioni } from "./calendario";
 import { chiusuraA, chiusureTra, type Chiusura } from "./chiusure";
 import { dataPiù, oggiLocale } from "./date";
 import type { Nave } from "./navi";

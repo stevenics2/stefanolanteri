@@ -72,7 +72,9 @@ export function raggruppa(lista: Notifica[]): Notifica[] {
   return [...altre, ...unite];
 }
 
-const RIPETIZIONI_SEGUITO = 24; // un promemoria ogni 30 minuti per 12 ore, al massimo
+const RIPETIZIONI_SEGUITO = 3; // il primo avviso e due solleciti (a 30 e 60 minuti), poi basta
+const RIPETIZIONI_LENTE = 2; // per le notifiche lente (ogni 12 ore): l'avviso e un sollecito
+const MAX_PROMEMORIA_TASK_AL_GIORNO = 2; // dei promemoria delle task partono solo i più importanti: il resto lo trovi nell'app
 const GIORNI_AVANTI = 2; // oggi + i prossimi 2 giorni
 const MAX_NOTIFICHE = 150;
 const ORIZZONTE_EVENTI_GIORNI = 30; // gli avvisi degli appuntamenti si preparano con largo anticipo
@@ -160,6 +162,7 @@ export function pianoNotifiche(stato: Stato, ora: number, oggi: string, haSincro
     }
   }
 
+  const promemoriaTask: { n: Notifica; giorno: string; peso: number }[] = [];
   for (const task of stato.task) {
     if (!task.adattaATurni && task.promemoria.length === 0) continue;
     for (let i = 0; i <= GIORNI_AVANTI; i++) {
@@ -184,13 +187,29 @@ export function pianoNotifiche(stato: Stato, ora: number, oggi: string, haSincro
         if (task.id === "lettura" ? èADormire(quando) : èInSilenzio(quando)) return; // in turno o a dormire (la lettura a lavoro si può)
         const minuti = task.durataMin ? `${task.durataMin} minuti` : "";
         const testo = `${minuti ? `${minuti}, ` : ""}ti va di farlo adesso?`;
-        out.push({ id: `${task.id}-${giorno}-${hhmm}`, quando, emoji, titolo, testo, url: "/oggi/", tag: task.id, gruppo: true });
+        const peso = (task.oraFissa ? 4 : 0) + (stato.momenti.some((m) => m.taskId === task.id && m.data === giorno) ? 2 : 0) + (task.essenziale ? 1 : 0);
+        promemoriaTask.push({ n: { id: `${task.id}-${giorno}-${hhmm}`, quando, emoji, titolo, testo, url: "/oggi/", tag: task.id, gruppo: true }, giorno, peso });
       });
 
       // "Più tardi": un avviso all'ora scelta (esplicito, quindi non si silenzia)
       if (rinvio && rinvio.alle > ora) {
         out.push({ id: `rinvio-${task.id}`, quando: rinvio.alle, emoji, titolo, testo: "Eccomi, come promesso: è il momento.", url: "/oggi/", tag: task.id });
       }
+    }
+  }
+
+  // Troppe notifiche disturbano: per ogni giorno partono al massimo MAX_PROMEMORIA_TASK_AL_GIORNO promemoria di task (prima quelle a orario fisso
+  // o scelte da te, poi le essenziali, poi le più vicine). Una task con più orari ne conta una sola volta.
+  const perGiorno = new Map<string, typeof promemoriaTask>();
+  for (const x of promemoriaTask) perGiorno.set(x.giorno, [...(perGiorno.get(x.giorno) ?? []), x]);
+  for (const lista of perGiorno.values()) {
+    const viste = new Set<string>();
+    lista.sort((x, y) => y.peso - x.peso || x.n.quando - y.n.quando);
+    for (const x of lista) {
+      if (viste.has(x.n.tag ?? x.n.id)) continue;
+      if (viste.size >= MAX_PROMEMORIA_TASK_AL_GIORNO) break;
+      viste.add(x.n.tag ?? x.n.id);
+      out.push(x.n);
     }
   }
 
@@ -204,7 +223,7 @@ export function pianoNotifiche(stato: Stato, ora: number, oggi: string, haSincro
     // quelle ogni 30 minuti che cadono nel sonno si saltano.
     const ogni = t.ripetiMin ?? 30;
     const lenta = ogni >= 60;
-    const volte = lenta ? 8 : RIPETIZIONI_SEGUITO;
+    const volte = lenta ? RIPETIZIONI_LENTE : RIPETIZIONI_SEGUITO;
     for (let k = 0; k < volte; k++) {
       let q = t.visibileDa + k * ogni * 60_000;
       if (lenta || k === 0) for (let i = 0; i < 96 && q > ora && èADormire(q); i++) q += 15 * 60_000;
